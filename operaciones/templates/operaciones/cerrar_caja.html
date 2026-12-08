@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Cierre de Caja - Parque Safari</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f6f9; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+        .card-arqueo { width: 100%; max-width: 580px; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.12); }
+        .btn-touch { height: 58px; font-size: 1.15rem; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="card card-arqueo p-4 bg-white">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="text-success fw-bold mb-0">Cierre y Arqueo de Caja</h4>
+            <a href="{% url 'dashboard_pos' %}" class="btn btn-outline-secondary btn-sm">Volver al POS</a>
+        </div>
+        <p class="text-muted small mb-3">
+            Cajero: <strong>{{ caja.cajero.username }}</strong> | Punto: <strong>{{ caja.punto_venta.nombre }}</strong>
+        </p>
+
+        <ul class="list-group mb-4">
+            <li class="list-group-item d-flex justify-content-between">
+                <span>Fondo Inicial (Caja Chica):</span>
+                <strong>${{ caja.monto_inicial }}</strong>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+                <span>Ventas en Efectivo ({{ cantidad_ventas }} órdenes totales):</span>
+                <strong>${{ total_efectivo }}</strong>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+                <span>Ventas con Tarjeta:</span>
+                <span>${{ total_tarjeta }}</span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between">
+                <span>Consumo Interno (Fiado):</span>
+                <span>${{ total_fiado }}</span>
+            </li>
+            <li class="list-group-item d-flex justify-content-between list-group-item-success fs-5">
+                <span class="fw-bold">Efectivo Esperado en Cajón:</span>
+                <strong id="esperado" data-valor="{{ efectivo_esperado }}">${{ efectivo_esperado }}</strong>
+            </li>
+        </ul>
+
+        <form method="POST">
+            {% csrf_token %}
+            {% if error %}
+            <div class="alert alert-danger">{{ error }}</div>
+            {% endif %}
+            <div class="mb-3">
+                <label class="form-label fw-bold">Efectivo Contado Físicamente ($):</label>
+                <input type="number" name="monto_final_declarado" id="declarado" class="form-control form-control-lg" required oninput="calcularDiferencia()">
+                <div class="mt-2 fw-bold" id="texto-diferencia"></div>
+            </div>
+
+            <div class="form-check mb-4">
+                <input class="form-check-input" type="checkbox" name="cerrar_jornada" id="cerrar_jornada">
+                <label class="form-check-label" for="cerrar_jornada">
+                    Soy el último cajero: <strong>Cerrar también la Jornada del Día</strong>
+                </label>
+            </div>
+
+            <button type="submit" class="btn btn-danger w-100 btn-touch">Confirmar Cierre de Caja</button>
+        </form>
+    </div>
+
+    <script>
+        function calcularDiferencia() {
+            const esperado = parseInt(document.getElementById('esperado').dataset.valor);
+            const declarado = parseInt(document.getElementById('declarado').value || 0);
+            const diff = declarado - esperado;
+            const el = document.getElementById('texto-diferencia');
+            if (diff === 0) {
+                el.className = 'mt-2 fw-bold text-success';
+                el.innerText = 'Caja cuadrada exactamente ($0 diferencia).';
+            } else if (diff > 0) {
+                el.className = 'mt-2 fw-bold text-primary';
+                el.innerText = 'Sobrante en caja: +$' + diff;
+            } else {
+                el.className = 'mt-2 fw-bold text-danger';
+                el.innerText = 'Faltante en caja: -$' + Math.abs(diff);
+            }
+        }
+    </script>
+</body>
+</html>

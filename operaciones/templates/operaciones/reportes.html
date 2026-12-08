@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Reportes y Estadísticas - Parque Safari</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #eef2f5; font-family: 'Segoe UI', sans-serif; }
+        .top-bar { height: 60px; background: #198754; color: white; }
+    </style>
+</head>
+<body>
+
+<div class="top-bar d-flex justify-content-between align-items-center px-4 mb-4">
+    <span class="fs-5 fw-bold">PARQUE SAFARI - REPORTES Y ESTADÍSTICAS</span>
+    <a href="{% url 'dashboard_pos' %}" class="btn btn-light fw-bold">Volver al POS</a>
+</div>
+
+<div class="container">
+    <!-- Filtro por rango de fechas -->
+    <form method="GET" class="card p-3 mb-4 shadow-sm">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label fw-bold">Fecha Inicio</label>
+                <input type="date" name="fecha_inicio" value="{{ fecha_inicio }}" class="form-control">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-bold">Fecha Fin</label>
+                <input type="date" name="fecha_fin" value="{{ fecha_fin }}" class="form-control">
+            </div>
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-success w-100 fw-bold">Filtrar Reporte</button>
+            </div>
+        </div>
+    </form>
+
+    <!-- Tarjetas KPI -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card p-3 border-start border-4 border-success shadow-sm">
+                <span class="text-muted small fw-bold">VENTAS TOTALES PERIODO</span>
+                <h2 class="fw-bold text-success mb-0">${{ total_recaudado }}</h2>
+                <span class="small text-muted">{{ total_ordenes }} órdenes registradas</span>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card p-3 border-start border-4 border-primary shadow-sm">
+                <span class="text-muted small fw-bold">TIEMPO PROMEDIO DE ENTREGA</span>
+                <h2 class="fw-bold text-primary mb-0">{{ minutos_promedio }} min</h2>
+                <span class="small text-muted">Calculado sobre {{ ventas_entregadas_count }} pedidos entregados</span>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card p-3 border-start border-4 border-warning shadow-sm">
+                <span class="text-muted small fw-bold">TRABAJADORES CON CONSUMO FIADO</span>
+                <h2 class="fw-bold text-dark mb-0">{{ deudas_trabajadores|length }}</h2>
+                <span class="small text-muted">Con movimientos en el periodo</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Productos más vendidos -->
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-dark text-white fw-bold">Top Productos Más Vendidos</div>
+                <table class="table table-striped mb-0">
+                    <thead>
+                        <tr>
+                            <th>Producto</th>
+                            <th class="text-center">Unidades</th>
+                            <th class="text-end">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in productos_top %}
+                        <tr>
+                            <td>{{ p.producto__nombre }}</td>
+                            <td class="text-center fw-bold">{{ p.total_unidades }}</td>
+                            <td class="text-end">${{ p.total_ingresos }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-center text-muted py-3">Sin ventas en este rango.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Consumo Interno / Fiado del Personal -->
+        <div class="col-md-6">
+            <div class="card shadow-sm">
+                <div class="card-header bg-dark text-white fw-bold">Consumo Interno del Personal (Fiado)</div>
+                <table class="table table-striped mb-0">
+                    <thead>
+                        <tr>
+                            <th>Trabajador</th>
+                            <th>RUT</th>
+                            <th class="text-end">Monto Acumulado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for d in deudas_trabajadores %}
+                        <tr>
+                            <td>{{ d.trabajador_fiado__nombre }}</td>
+                            <td>{{ d.trabajador_fiado__rut }}</td>
+                            <td class="text-end fw-bold text-danger">${{ d.total_fiado }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-center text-muted py-3">Sin consumos internos registrados.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

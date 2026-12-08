@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Parque Safari - Apertura de Caja</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f6f9; height: 100vh; display: flex; align-items: center; justify-content: center; }
+        .card-pos { width: 100%; max-width: 500px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .btn-touch { height: 60px; font-size: 1.2rem; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="card card-pos p-4 bg-white">
+        <h3 class="text-center mb-3 text-success">Parque Safari</h3>
+        <h5 class="text-center text-muted mb-4">Apertura de Turno y Caja</h5>
+        
+        {% if not jornada_activa %}
+            <div class="alert alert-warning text-center" role="alert">
+                <strong>Aviso:</strong> Serás el encargado de abrir la jornada oficial del día.
+            </div>
+        {% else %}
+            <div class="alert alert-info text-center" role="alert">
+                Jornada del día ya activa. Abriendo caja individual.
+            </div>
+        {% endif %}
+
+        <form method="POST">
+            {% csrf_token %}
+            <div class="mb-3">
+                <label class="form-label fw-bold">Punto de Venta:</label>
+                {{ form.punto_venta }}
+            </div>
+            <div class="mb-4">
+                <label class="form-label fw-bold">Monto Inicial en Efectivo (Caja Chica):</label>
+                {{ form.monto_inicial }}
+            </div>
+            <button type="submit" class="btn btn-success w-100 btn-touch">Iniciar Turno de Caja</button>
+        </form>
+    </div>
+</body>
+</html>

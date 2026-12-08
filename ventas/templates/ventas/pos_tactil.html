@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>POS Táctil - {{ caja.punto_venta.nombre }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #eef2f5; height: 100vh; overflow: hidden; font-family: 'Segoe UI', sans-serif; }
+        .top-bar { height: 60px; background: #198754; color: white; }
+        .main-container { height: calc(100vh - 60px); }
+        .productos-panel { height: 100%; overflow-y: auto; padding: 15px; }
+        .carrito-panel { height: 100%; background: white; border-left: 2px solid #dee2e6; display: flex; flex-direction: column; }
+        .btn-producto { height: 110px; font-size: 1.05rem; font-weight: 600; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; }
+        .btn-cat { height: 50px; font-weight: bold; }
+        .carrito-items { flex-grow: 1; overflow-y: auto; padding: 10px; }
+        .btn-cobrar { height: 65px; font-size: 1.3rem; font-weight: bold; }
+        .badge-obs { cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="top-bar d-flex justify-content-between align-items-center px-4">
+    <div>
+        <span class="fs-5 fw-bold">PARQUE SAFARI POS</span> | 
+        <span class="badge bg-light text-dark fs-6">{{ caja.punto_venta.nombre }}</span>
+    </div>
+    <div>
+        <span class="me-3">Cajero: <strong>{{ request.user.username }}</strong></span>
+        <a href="{% url 'gestion_mesas' %}" class="btn btn-warning btn-sm fw-bold">Ver Estado Mesas</a>
+        <a href="{% url 'reportes' %}" class="btn btn-info btn-sm fw-bold">Reportes</a>
+        <a href="{% url 'cerrar_caja' %}" class="btn btn-danger btn-sm fw-bold">Cerrar Caja</a>
+    </div>
+</div>
+
+<div class="row g-0 main-container">
+    <!-- PANEL IZQUIERDO: MENÚ TÁCTIL -->
+    <div class="col-8 productos-panel">
+        <div class="d-flex gap-2 mb-3 flex-wrap">
+            <button class="btn btn-dark btn-cat js-filter-category" data-category="ALL">Todos</button>
+            {% for cat in categorias %}
+                <button class="btn btn-outline-dark btn-cat js-filter-category" data-category="{{ cat.id }}">{{ cat.nombre }}</button>
+            {% endfor %}
+        </div>
+
+        <div class="row g-3" id="grid-productos">
+            {% for prod in productos %}
+            <div class="col-3 producto-card" data-cat="{{ prod.categoria.id }}">
+                <button type="button" class="btn btn-white border border-2 border-success w-100 btn-producto shadow-sm js-add-product"
+                        data-id="{{ prod.id }}" data-nombre="{{ prod.nombre|escapejs }}" data-precio="{{ prod.precio_base }}" data-tipo="{{ prod.tipo }}">
+                    <span>{{ prod.nombre }}</span>
+                    <span class="badge bg-success mt-2 fs-6">${{ prod.precio_base }}</span>
+                </button>
+            </div>
+            {% empty %}
+            <div class="col-12"><div class="alert alert-warning">No hay productos asignados a este punto de venta.</div></div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- PANEL DERECHO: CARRITO Y COBRO -->
+    <div class="col-4 carrito-panel">
+        <div class="p-3 bg-light border-bottom">
+            <div class="row g-2">
+                <div class="col-6">
+                    <label class="form-label small fw-bold mb-1">Tipo Atención</label>
+                    <select id="tipo_atencion" class="form-select" onchange="toggleMesa()">
+                        <option value="RAPIDA">Venta Rápida (Barra)</option>
+                        <option value="MESA">Consumo en Mesa</option>
+                    </select>
+                </div>
+                <div class="col-6" id="div_mesa" style="display:none;">
+                    <label class="form-label small fw-bold mb-1">Seleccionar Mesa</label>
+                    <select id="mesa_id" class="form-select">
+                        {% for m in mesas %}
+                            <option value="{{ m.id }}">Mesa {{ m.codigo }} ({{ m.get_estado_display }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="row g-2 mt-1">
+                <div class="col-6">
+                    <label class="form-label small fw-bold mb-1">Método de Pago</label>
+                    <select id="metodo_pago" class="form-select" onchange="toggleFiado()">
+                        <option value="EFECTIVO">Efectivo</option>
+                        <option value="TARJETA">Tarjeta</option>
+                        <option value="FIADO">Consumo Interno (Fiado)</option>
+                    </select>
+                </div>
+                <div class="col-6" id="div_trabajador" style="display:none;">
+                    <label class="form-label small fw-bold mb-1">Trabajador</label>
+                    <select id="trabajador_id" class="form-select">
+                        {% for t in trabajadores %}
+                            <option value="{{ t.id }}">{{ t.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="carrito-items" id="lista-carrito">
+            <p class="text-muted text-center mt-5">Toque un producto para agregarlo a la orden</p>
+        </div>
+
+        <div class="p-3 bg-light border-top">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="fs-4 fw-bold">TOTAL:</span>
+                <span class="fs-2 fw-bold text-success" id="total-venta">$0</span>
+            </div>
+            <button type="button" class="btn btn-success w-100 btn-cobrar" onclick="confirmarVenta()">
+                CONFIRMAR VENTA Y TICKETS
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL TÁCTIL PARA EDITAR PRECIO / OBSERVACIÓN -->
+<div class="modal fade" id="modalEditarItem" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title fw-bold" id="modal-titulo-producto">Editar Ítem</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="modal-index-item">
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Precio Unitario ($ Convenio / Especial):</label>
+                    <input type="number" id="modal-precio-input" class="form-control form-control-lg">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Observación para Cocina / Barra:</label>
+                    <input type="text" id="modal-obs-input" class="form-control form-control-lg" placeholder="Ej: Sin mayonesa, bien cocido...">
+                    <div class="d-flex gap-2 mt-2 flex-wrap">
+                        <span class="badge bg-secondary badge-obs p-2" onclick="agregarTagObs('Sin mayonesa')">Sin mayonesa</span>
+                        <span class="badge bg-secondary badge-obs p-2" onclick="agregarTagObs('Sin cebolla')">Sin cebolla</span>
+                        <span class="badge bg-secondary badge-obs p-2" onclick="agregarTagObs('Bien cocido')">Bien cocido</span>
+                        <span class="badge bg-secondary badge-obs p-2" onclick="agregarTagObs('Poco hielo')">Poco hielo</span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-lg" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-success btn-lg px-4" onclick="guardarEdicionItem()">Guardar Cambios</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    let carrito = [];
+    let modalEdicion = null;
+
+    document.addEventListener('DOMContentLoaded', function() {
+        modalEdicion = new bootstrap.Modal(document.getElementById('modalEditarItem'));
+    });
+
+    document.addEventListener('click', function (event) {
+        const categoryButton = event.target.closest('.js-filter-category');
+        if (categoryButton) {
+            filtrarCategoria(categoryButton.dataset.category);
+            return;
+        }
+
+        const productButton = event.target.closest('.js-add-product');
+        if (productButton) {
+            agregarItem(
+                Number(productButton.dataset.id),
+                productButton.dataset.nombre,
+                Number(productButton.dataset.precio),
+                productButton.dataset.tipo
+            );
+        }
+    });
+
+    function filtrarCategoria(catId) {
+        document.querySelectorAll('.producto-card').forEach(card => {
+            card.style.display = (catId === 'ALL' || card.dataset.cat === String(catId)) ? 'block' : 'none';
+        });
+    }
+
+    function toggleMesa() {
+        const tipo = document.getElementById('tipo_atencion').value;
+        document.getElementById('div_mesa').style.display = (tipo === 'MESA') ? 'block' : 'none';
+    }
+
+    function toggleFiado() {
+        const metodo = document.getElementById('metodo_pago').value;
+        document.getElementById('div_trabajador').style.display = (metodo === 'FIADO') ? 'block' : 'none';
+    }
+
+    function agregarItem(id, nombre, precio, tipo) {
+        const existente = carrito.find(i => i.id === id && i.precio_unitario === precio && i.observacion === '');
+        if (existente) {
+            existente.cantidad += 1;
+        } else {
+            carrito.push({ id, nombre, precio_unitario: precio, cantidad: 1, tipo, observacion: '' });
+        }
+        renderCarrito();
+    }
+
+    function abrirModalEdicion(index) {
+        const item = carrito[index];
+        document.getElementById('modal-index-item').value = index;
+        document.getElementById('modal-titulo-producto').innerText = 'Editar: ' + item.nombre;
+        document.getElementById('modal-precio-input').value = item.precio_unitario;
+        document.getElementById('modal-obs-input').value = item.observacion;
+        modalEdicion.show();
+    }
+
+    function agregarTagObs(texto) {
+        const input = document.getElementById('modal-obs-input');
+        input.value = input.value ? input.value + ', ' + texto : texto;
+    }
+
+    function guardarEdicionItem() {
+        const index = parseInt(document.getElementById('modal-index-item').value);
+        const nuevoPrecio = parseInt(document.getElementById('modal-precio-input').value);
+        const nuevaObs = document.getElementById('modal-obs-input').value.trim();
+
+        if (!isNaN(nuevoPrecio) && nuevoPrecio >= 0) {
+            carrito[index].precio_unitario = nuevoPrecio;
+        }
+        carrito[index].observacion = nuevaObs;
+
+        modalEdicion.hide();
+        renderCarrito();
+    }
+
+    function eliminarItem(index) {
+        carrito.splice(index, 1);
+        renderCarrito();
+    }
+
+    function renderCarrito() {
+        const contenedor = document.getElementById('lista-carrito');
+        if (carrito.length === 0) {
+            contenedor.innerHTML = '<p class="text-muted text-center mt-5">Toque un producto para agregarlo a la orden</p>';
+            document.getElementById('total-venta').innerText = '$0';
+            return;
+        }
+
+        let html = '';
+        let total = 0;
+        carrito.forEach((item, idx) => {
+            const sub = item.cantidad * item.precio_unitario;
+            total += sub;
+            html += `
+                <div class="card mb-2 border-secondary">
+                    <div class="card-body p-2">
+                        <div class="d-flex justify-content-between fw-bold">
+                            <span>${item.cantidad}x ${item.nombre}</span>
+                            <span>$${sub}</span>
+                        </div>
+                        ${item.observacion ? `<div class="text-danger small">Nota: ${item.observacion}</div>` : ''}
+                        <div class="mt-2 d-flex gap-1">
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="abrirModalEdicion(${idx})">Precio / Nota</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger ms-auto" onclick="eliminarItem(${idx})">Quitar</button>
+                        </div>
+                    </div>
+                </div>`;
+        });
+        contenedor.innerHTML = html;
+        document.getElementById('total-venta').innerText = '$' + total;
+    }
+
+    function confirmarVenta() {
+        if (carrito.length === 0) return alert('Agregue al menos un producto.');
+
+        const tipoAtencion = document.getElementById('tipo_atencion').value;
+        const metodoPago = document.getElementById('metodo_pago').value;
+        const mesaSelect = document.getElementById('mesa_id');
+        const trabajadorSelect = document.getElementById('trabajador_id');
+
+        if (tipoAtencion === 'MESA' && (!mesaSelect || !mesaSelect.value)) {
+            return alert('Debe seleccionar una mesa para una venta en mesa.');
+        }
+
+        if (metodoPago === 'FIADO' && (!trabajadorSelect || !trabajadorSelect.value)) {
+            return alert('Debe seleccionar un trabajador para un consumo fiado.');
+        }
+
+        const payload = {
+            items: carrito,
+            tipo_atencion: tipoAtencion,
+            mesa_id: mesaSelect ? mesaSelect.value : '',
+            metodo_pago: metodoPago,
+            trabajador_id: trabajadorSelect ? trabajadorSelect.value : ''
+        };
+
+        fetch("{% url 'procesar_venta' %}", {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify(payload)
+        })
+        .then(async (res) => {
+            const data = await res.json().catch(() => ({ status: 'error', mensaje: 'No se pudo procesar la venta.' }));
+            if (!res.ok || data.status !== 'ok') {
+                throw new Error(data.mensaje || 'No se pudo procesar la venta.');
+            }
+            return data;
+        })
+        .then(data => {
+            if (data.status === 'ok') {
+                window.location.href = data.redirect_url;
+            }
+        })
+        .catch(error => {
+            alert('Error: ' + error.message);
+        });
+    }
+</script>
+</body>
+</html>

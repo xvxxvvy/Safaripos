@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Tickets Orden #{{ venta.id }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .ticket-box { font-family: 'Courier New', monospace; background: #fff; border: 1px dashed #333; padding: 20px; border-radius: 5px; }
+    </style>
+</head>
+<body class="bg-light p-4">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h3>Emisión de Tickets - Orden #{{ venta.id }}</h3>
+            <a href="{% url 'dashboard_pos' %}" class="btn btn-success btn-lg fw-bold">Nueva Venta</a>
+        </div>
+
+        <div class="row g-4">
+            <!-- TICKET 1: COCINA -->
+            <div class="col-md-4">
+                <div class="ticket-box">
+                    <h5 class="text-center fw-bold border-bottom pb-2">TICKET COCINA</h5>
+                    <p class="mb-1"><strong>Orden:</strong> #{{ venta.id }} | <strong>Fecha:</strong> {{ venta.fecha_creacion|date:"H:i" }}</p>
+                    <p class="mb-2"><strong>Destino:</strong> {% if venta.mesa %}Mesa {{ venta.mesa.codigo }}{% else %}VENTA RÁPIDA{% endif %}</p>
+                    <hr>
+                    {% for item in items_cocina %}
+                        <p class="mb-1 fw-bold">{{ item.cantidad }}x {{ item.producto.nombre }}</p>
+                        {% if item.observacion %}<p class="text-danger small ms-3">* {{ item.observacion }}</p>{% endif %}
+                    {% empty %}
+                        <p class="text-muted text-center">Sin productos para cocina</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- TICKET 2: BARRA -->
+            <div class="col-md-4">
+                <div class="ticket-box">
+                    <h5 class="text-center fw-bold border-bottom pb-2">TICKET BARRA / JUEGOS</h5>
+                    <p class="mb-1"><strong>Orden:</strong> #{{ venta.id }} | <strong>Fecha:</strong> {{ venta.fecha_creacion|date:"H:i" }}</p>
+                    <p class="mb-2"><strong>Destino:</strong> {% if venta.mesa %}Mesa {{ venta.mesa.codigo }}{% else %}RETIRO EN BARRA{% endif %}</p>
+                    <hr>
+                    {% for item in items_barra %}
+                        <p class="mb-1 fw-bold">{{ item.cantidad }}x {{ item.producto.nombre }}</p>
+                    {% empty %}
+                        <p class="text-muted text-center">Sin productos para barra</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- TICKET 3: COMPROBANTE CLIENTE -->
+            <div class="col-md-4">
+                <div class="ticket-box">
+                    <h5 class="text-center fw-bold border-bottom pb-2">PARQUE SAFARI RANCAGUA</h5>
+                    <p class="mb-1 small">Folio: #{{ venta.id }} | Cajero: {{ venta.atendido_por.username }}</p>
+                    <p class="mb-1 small">Punto: {{ venta.punto_venta.nombre }}</p>
+                    <p class="mb-2 small">Pago: {{ venta.get_metodo_pago_display }}
+                        {% if venta.trabajador_fiado %} ({{ venta.trabajador_fiado.nombre }}){% endif %}
+                    </p>
+                    <hr>
+                    {% for d in detalles %}
+                        <div class="d-flex justify-content-between small">
+                            <span>{{ d.cantidad }}x {{ d.producto.nombre }}</span>
+                            <span>${{ d.subtotal }}</span>
+                        </div>
+                    {% endfor %}
+                    <hr>
+                    <h5 class="text-end fw-bold">TOTAL: ${{ venta.total }}</h5>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
